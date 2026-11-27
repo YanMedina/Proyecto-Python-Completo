@@ -11,7 +11,7 @@ class ConexionBD:
         'user': 'root',
 
         # Credenciales configuradas para esta instalación de MySQL.
-        'password': 'Medina2004',
+        'password': 'Ati2026$',
 
         # Base de datos definida por los scripts SQL del proyecto.
         'database': 'bd_libros',

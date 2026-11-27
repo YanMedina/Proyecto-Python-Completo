@@ -88,7 +88,10 @@ class EmpleadoController:
         texto_limpio = criterio.strip()
         return self._modelo_empleado.filtrar_multinivel(rol_id, turno, activos_int, texto_limpio)
 
-    # Obtiene los indicadores del tablero a través del modelo.
-    def obtener_estadisticas_dashboard(self, rol_id: int, turno: str, solo_activos: bool) -> Dict[str, Any]:
+    # Convierte el filtro de activos a entero y delega la consulta estadística al DAO.
+    def obtener_estadisticas_dashboard(self, rol_id: int, turno: str, solo_activos: bool) -> dict:
+        """Traduce el CheckBox a 1/0 y solicita los indicadores agrupados al DAO."""
         activos_int = 1 if solo_activos else 0
-        return self._modelo_empleado.obtener_estadisticas_dashboard(rol_id, turno, activos_int)
+        return self._modelo_empleado.obtener_estadisticas_dashboard(
+            rol_id, turno, activos_int
+        )
