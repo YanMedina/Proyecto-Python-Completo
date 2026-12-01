@@ -87,3 +87,8 @@ class EmpleadoController:
         activos_int = 1 if solo_activos else 0
         texto_limpio = criterio.strip()
         return self._modelo_empleado.filtrar_multinivel(rol_id, turno, activos_int, texto_limpio)
+
+    # Obtiene los indicadores del tablero a través del modelo.
+    def obtener_estadisticas_dashboard(self, rol_id: int, turno: str, solo_activos: bool) -> Dict[str, Any]:
+        activos_int = 1 if solo_activos else 0
+        return self._modelo_empleado.obtener_estadisticas_dashboard(rol_id, turno, activos_int)

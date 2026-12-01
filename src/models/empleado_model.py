@@ -139,3 +139,23 @@ class EmpleadoModel:
                 cursor.close()
             if conexion and conexion.is_connected():
                 conexion.close()
+
+    # Consulta en MySQL los indicadores agrupados del tablero.
+    @staticmethod
+    def obtener_estadisticas_dashboard(rol_id: int, turno: str, solo_activos: int) -> Dict[str, Any]:
+        conexion = None
+        cursor = None
+        try:
+            conexion = ConexionBD.obtener_conexion()
+            cursor = conexion.cursor(dictionary=True)
+            cursor.callproc('sp_dashboard_estadisticas_personal', (rol_id, turno, solo_activos))
+            for resultado in cursor.stored_results():
+                return resultado.fetchone() or {}
+            return {}
+        except Exception as error:
+            raise BibliotecaException(f'Error en DAO al consultar estadísticas: {error}')
+        finally:
+            if cursor:
+                cursor.close()
+            if conexion and conexion.is_connected():
+                conexion.close()
