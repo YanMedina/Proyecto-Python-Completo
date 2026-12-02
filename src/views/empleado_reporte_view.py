@@ -1,8 +1,14 @@
 # Muestra el reporte de empleados y sus filtros interactivos.
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QBrush, QColor
-from PySide6.QtWidgets import QCheckBox, QComboBox, QGroupBox, QHeaderView, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
+import csv
+from pathlib import Path
+from PySide6.QtCore import Qt, QTimer, QSize
+from PySide6.QtGui import QBrush, QColor, QIcon
+from PySide6.QtWidgets import (
+    QCheckBox, QComboBox, QGroupBox, QHeaderView, QHBoxLayout, QLabel,
+    QLineEdit, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem,
+    QVBoxLayout, QWidget, QFileDialog,
+)
 from controllers.empleado_controller import EmpleadoController
 from controllers.rol_controller import RolController
 from exceptions.biblioteca_exceptions import BibliotecaException
@@ -72,8 +78,70 @@ class EmpleadoReporteView(QWidget):
         self.chk_activos.stateChanged.connect(self._aplicar_filtros)
         self.txt_buscar.textChanged.connect(self._al_escribir_busqueda)
         self.btn_limpiar.clicked.connect(self._limpiar_todos_los_filtros)
+        # Botón de exportación: usa el icono local para funcionar en distintos equipos.
+        self.btn_imprimir = QPushButton()
+        self.btn_imprimir.setObjectName('btn_imprimir')
+        self.btn_imprimir.setFixedSize(42, 36)
+        # Carga recursos gráficos locales para impresión y exportación.
+        ruta_iconos = Path(__file__).resolve().parent.parent / 'assets' / 'icons'
+        # El botón con el logo de Excel es el que ejecuta la exportación.
+        self.btn_excel = QPushButton()
+        self.btn_excel.setObjectName('btn_excel')
+        self.btn_excel.setFixedSize(42, 36)
+        self.btn_excel.setIcon(QIcon(str(ruta_iconos / 'excel.png')))
+        self.btn_excel.setIconSize(QSize(30, 30))
+        self.btn_excel.setToolTip('Exportar reporte a Excel (CSV)')
+        self.btn_imprimir.setText('')
+        self.btn_imprimir.setToolTip('')
+        self.btn_imprimir.setEnabled(False)
+        self.btn_imprimir.setStyleSheet('''
+            QPushButton { background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; }
+            QPushButton:hover { background-color: #dcfce7; border: 1px solid #16a34a; }
+        ''')
+        barra_inferior = QHBoxLayout()
+        barra_inferior.addWidget(self.lbl_contador)
+        barra_inferior.addStretch()
+        barra_inferior.addWidget(self.btn_imprimir)
+        barra_inferior.addWidget(self.btn_excel)
+        layout.insertLayout(2, barra_inferior)
+        self.btn_excel.clicked.connect(self._exportar_a_excel)
         self.tbl_reporte.itemSelectionChanged.connect(self._al_seleccionar_fila)
         self._aplicar_filtros()
+
+    def _exportar_excel(self):
+        """Guarda en CSV las cabeceras y filas visibles de la tabla para Excel."""
+        # Evita crear un archivo vacío cuando la tabla no tiene resultados.
+        if self.tbl_reporte.rowCount() == 0:
+            QMessageBox.information(self, 'Sin datos', 'No hay filas visibles para exportar.')
+            return
+        # Permite elegir la ubicación y el nombre del CSV que Excel puede abrir.
+        ruta, _ = QFileDialog.getSaveFileName(
+            self, 'Exportar reporte', str(Path.home() / 'reporte_empleados.csv'),
+            'Archivos CSV (*.csv)'
+        )
+        if not ruta:
+            return
+        if not ruta.casefold().endswith('.csv'):
+            ruta += '.csv'
+        try:
+            # UTF-8 con BOM y separador punto y coma facilitan la apertura en Excel.
+            with open(ruta, 'w', newline='', encoding='utf-8-sig') as archivo:
+                escritor = csv.writer(archivo, delimiter=';')
+                # Escribe los títulos de las columnas de la tabla.
+                escritor.writerow([
+                    self.tbl_reporte.horizontalHeaderItem(col).text()
+                    for col in range(self.tbl_reporte.columnCount())
+                ])
+                # Escribe solo las filas que están visibles tras aplicar los filtros.
+                for fila in range(self.tbl_reporte.rowCount()):
+                    escritor.writerow([
+                        self.tbl_reporte.item(fila, col).text()
+                        if self.tbl_reporte.item(fila, col) else ''
+                        for col in range(self.tbl_reporte.columnCount())
+                    ])
+            QMessageBox.information(self, 'Exportación completada', f'Reporte guardado en:\n{ruta}')
+        except OSError as error:
+            QMessageBox.critical(self, 'Error de exportación', f'No se pudo guardar el archivo: {error}')
 
     # Carga los roles disponibles en el selector.
     def _cargar_combo_roles(self):
@@ -173,3 +241,50 @@ class EmpleadoReporteView(QWidget):
             self.lbl_detalle_empleado.setText(f"Colaborador: {datos.get('apellidos', '')}, {datos.get('nombres', '')} | Usuario de acceso: {datos.get('username', '')} | Cargo: {datos.get('cargo', '')} ({datos.get('turno', '')})")
         except BibliotecaException as error:
             self.lbl_detalle_empleado.setText(f'No se pudo cargar la ficha: {error}')
+
+    def _exportar_a_excel(self):
+        """Exporta los registros visibles/filtrados de la grilla a un archivo CSV para Excel."""
+        total_filas = self.tbl_reporte.rowCount()
+        if total_filas == 0:
+            QMessageBox.warning(self, 'Sin Datos', 'No hay registros filtrados en la tabla para exportar.')
+            return
+
+        ruta, _ = QFileDialog.getSaveFileName(
+            self,
+            'Guardar Reporte en Excel (CSV)',
+            'Reporte_Filtrado.csv',
+            'Archivo CSV para Excel (*.csv)'
+        )
+        if not ruta:
+            return
+
+        try:
+            total_cols = self.tbl_reporte.columnCount()
+            cabeceras = [
+                self.tbl_reporte.horizontalHeaderItem(col).text()
+                for col in range(total_cols)
+            ]
+
+            with open(ruta, mode='w', newline='', encoding='utf-8-sig') as archivo:
+                escritor = csv.writer(archivo, delimiter=';')
+                escritor.writerow(cabeceras)
+
+                for fila in range(total_filas):
+                    datos_fila = [
+                        self.tbl_reporte.item(fila, col).text()
+                        if self.tbl_reporte.item(fila, col) else ''
+                        for col in range(total_cols)
+                    ]
+                    escritor.writerow(datos_fila)
+
+            QMessageBox.information(
+                self, 'Exportación Exitosa',
+                f'Se exportaron {total_filas} registros correctamente.'
+            )
+        except PermissionError:
+            QMessageBox.critical(
+                self, 'Archivo Abierto',
+                'Cierre el archivo en Excel antes de volver a exportarlo.'
+            )
+        except Exception as error:
+            QMessageBox.critical(self, 'Error', f'No se pudo exportar el archivo: {error}')
